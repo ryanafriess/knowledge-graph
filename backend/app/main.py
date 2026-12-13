@@ -1,8 +1,10 @@
 from pathlib import Path
 from fastapi import FastAPI, Query, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from typing import Literal
 from time import perf_counter
 from pydantic import BaseModel, StrictInt
+
 
 from .graph.graph import KnowledgeGraph
 from .graph.bfs import bfs
@@ -20,6 +22,14 @@ app = FastAPI(
     title="Knowledge Graph API",
     description="Wikipedia knowledge graph exploration and navigation",
     version="0.1.0"
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_credentials=False,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"]
 )
 
 graph = KnowledgeGraph(GRAPH_PATH)
