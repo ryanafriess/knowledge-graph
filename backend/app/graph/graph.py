@@ -2,6 +2,8 @@ import json
 from pathlib import Path
 from .bfs import bfs
 from .bidirectional_bfs import bidirectional_bfs
+from .challenge import generate_challenge
+from .game import calculate_score, generate_custom_challenge, get_hint, validate_article, validate_move, validate_path
 
 
 class KnowledgeGraph:
@@ -55,3 +57,24 @@ class KnowledgeGraph:
         if path is None:
             return None
         return [self.get_article(article_id) for article_id in path]
+    
+    def generate_challenge(self, difficulty="medium"):
+        return generate_challenge(self, difficulty)
+    
+    def calculate_score(self, path, start_id, end_id):
+        return calculate_score(self, path, start_id, end_id)
+    
+    def generate_custom_challenge(self, start_id, end_id):
+        return generate_custom_challenge(self, start_id, end_id)
+    
+    def get_hint(self, current_id, end_id):
+        return get_hint(self, current_id, end_id)
+
+    def validate_article(self, article_id):
+        return validate_article(self, article_id)
+    
+    def validate_move(self, current_id, next_id):
+        return validate_move(self, current_id, next_id)
+    
+    def validate_path(self, path, start_id, end_id):
+        return validate_path(self, path, start_id, end_id)
