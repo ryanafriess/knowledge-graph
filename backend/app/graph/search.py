@@ -20,7 +20,7 @@ def search_articles(articles, query, limit=10):
         else:
             continue
     
-    matches.append((score, article))
+        matches.append((score, article))
+        
     matches.sort(key=lambda match: (match[0], len(match[1]["title"]), match[1]["title"].casefold()))
-    
     return [article for _, article in matches[:limit]]

@@ -4,6 +4,7 @@ from .bfs import bfs
 from .bidirectional_bfs import bidirectional_bfs
 from .challenge import generate_challenge
 from .game import calculate_score, generate_custom_challenge, get_hint, validate_article, validate_move, validate_path
+from .search import search_articles
 
 
 class KnowledgeGraph:
@@ -57,6 +58,9 @@ class KnowledgeGraph:
         if path is None:
             return None
         return [self.get_article(article_id) for article_id in path]
+    
+    def search(self, query, limit=10):
+        return search_articles(self.articles, query, limit)
     
     def generate_challenge(self, difficulty="medium"):
         return generate_challenge(self, difficulty)
