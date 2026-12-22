@@ -26,6 +26,7 @@
 .game-endpoints h2 {
     margin: 8px 0 0;
     font-size: 24px;
+    overflow-wrap: anywhere;
 }
 
 .game-stats {
@@ -61,6 +62,8 @@
     display: flex;
     align-items: center;
     gap: 10px;
+    min-width: 0;
+    max-width: 100%;
 }
 
 .journey-step strong {
@@ -69,6 +72,7 @@
     padding: 8px 14px;
     border-radius: 8px;
     font-size: 14px;
+    overflow-wrap: anywhere;
 }
 
 .play-page .expansion-options button {
@@ -97,5 +101,122 @@
 
 .undo-button:disabled {
     opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.article-sidebar.game-results {
+    padding: 24px;
+    min-width: 0;
+    min-height: 0;
+    max-height: 550px;
+    box-sizing: border-box;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overflow-wrap: anywhere;
+}
+
+.game-results > * {
+    flex-shrink: 0;
+}
+
+.result-efficiency {
+    display: flex;
+    flex-direction: column;
+    padding: 24px 0;
+    gap: 6px;
+}
+
+.result-efficiency strong {
+    font-size: 44px;
+    color: #16a34a;
+    letter-spacing: -0.04em;
+}
+
+.result-efficiency span {
+    color: #64748b;
+    font-size: 14px;
+}
+
+.result-stat {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.optimal-journey {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.optimal-journey > div {
+    padding: 10px 12px;
+    background: #f0fdf4;
+    color: #166534;
+    border-radius: 8px;
+    max-width: 100%;
+    box-sizing: border-box;
+    overflow-wrap: anywhere;
+    white-space: normal;
+}
+
+.hint-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+    border: 1px solid #fcd34d;
+    border-radius: 8px;
+    background: #fffbeb;
+    color: #92400e;
+    font: inherit;
+    cursor: pointer;
+}
+
+.hint-button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.hint-panel {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    border: 1px solid #fcd34d;
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 20px;
+    background: #fffbeb;
+    color: #92400e;
+}
+
+.hint-panel > div {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.hint-panel span {
+    font-size: 12px;
+}
+
+.hint-panel button {
+    background: #fef3c7;
+    color: #92400e;
+    padding: 8px 12px;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.hint-panel button:disabled {
+    opacity: 0.5;
     cursor: not-allowed;
 }

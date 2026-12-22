@@ -1,12 +1,15 @@
 import { useMemo, useState } from "react";
 import { Undo2 } from "lucide-react";
+import { Lightbulb } from "lucide-react";
 
 import GraphVisualization from "../components/GraphVisualization";
 import ArticleSidebar from "../components/ArticleSidebar";
 
 import {
     getChallenge,
-    getNeighbors
+    getNeighbors,
+    verifyChallenge,
+    getHint
 } from "../api/client";
 
 import type {
@@ -14,7 +17,8 @@ import type {
     Challenge,
     Difficulty,
     GraphData,
-    GraphLink
+    GraphLink,
+    Score
 } from "../types/graph";
 
 import "./Explore.css";
@@ -51,6 +55,14 @@ export default function Play() {
     const finished =
         challenge !== null &&
         current?.id === challenge.target.id;
+    
+            
+    const [score, setScore] = useState<Score | null>(null);
+    const [scoreError, setScoreError] = useState("");
+
+    const [hint, setHint] = useState<Hint | null>(null);
+    const [hintsUsed, setHintsUsed] = useState(0);
+    const [hintError, setHintError] = useState("");
 
     async function startGame() {
         if (loading) return;
@@ -72,6 +84,11 @@ export default function Play() {
             );
 
             setChallenge(nextChallenge);
+            setScore(null);
+            setScoreError("");
+            setHint(null);
+            setHintsUsed(0);
+            setHintError("");
             setPath([nextChallenge.start]);
             setNeighbors(response.neighbors);
         } catch (err) {
@@ -79,6 +96,77 @@ export default function Play() {
                 err instanceof Error
                     ? err.message
                     : "Unable to start challenge"
+            );
+        } finally {
+            setLoading(false);
+        }
+    }
+
+    async function submitScore(finalPath: Article[]) {
+        if (!challenge) return;
+
+        setLoading(true);
+        setScoreError("");
+
+        try {
+            const response = await verifyChallenge({
+                start_id: challenge.start.id,
+                end_id: challenge.target.id,
+                path: finalPath.map(article => article.id)
+            });
+
+            setScore(response);
+        } catch (err) {
+            setScoreError(
+                err instanceof Error
+                    ? err.message
+                    : "Unable to verify score"
+            );
+        } finally {
+            setLoading(false);
+        }
+    }
+
+    async function requestHint() {
+        if (!challenge || !current || loading || finished || hint) {
+            return;
+        }
+
+        setLoading(true);
+        setHintError("");
+
+        try {
+            const response = await getHint(
+                current.id,
+                challenge.target.id
+            );
+
+            if (!response.available || !response.hint) {
+                setHintError(
+                    "No path to the destination exists from this article."
+                );
+                return;
+            }
+
+            const nextHint = response.hint;
+
+            setHint(nextHint);
+            setHintsUsed(previous => previous + 1);
+
+            setNeighbors(previous => {
+                const exists = previous.some(
+                    article => article.id === nextHint.next_article.id
+                );
+
+                return exists
+                    ? previous
+                    : [...previous, nextHint.next_article];
+            });
+        } catch (err) {
+            setHintError(
+                err instanceof Error
+                    ? err.message
+                    : "Unable to get hint"
             );
         } finally {
             setLoading(false);
@@ -98,7 +186,11 @@ export default function Play() {
 
             if (article.id === challenge.target.id) {
                 setPath(nextPath);
+                setHint(null);
+                setHintError("");
                 setNeighbors([]);
+
+                await submitScore(nextPath);
                 return;
             }
 
@@ -112,6 +204,8 @@ export default function Play() {
             );
 
             setPath(nextPath);
+            setHint(null);
+            setHintError("");
             setNeighbors(response.neighbors);
         } catch (err) {
             setError(
@@ -147,6 +241,8 @@ export default function Play() {
             );
 
             setPath(nextPath);
+            setHint(null);
+            setHintError("");
             setNeighbors(response.neighbors);
         } catch (err) {
             setError(
@@ -206,11 +302,12 @@ export default function Play() {
     return (
         <div className="explore-page play-page">
             <header className="explore-header">
-                <h1>How far will you go?</h1>
+                <h1>Connect the two articles.</h1>
 
                 <p>
-                    Reach your destination in as few
-                    connections as possible.
+                    Follow links from the starting article to the
+                    destination. Each link counts as one move; try to
+                    use as few as possible.
                 </p>
             </header>
 
@@ -245,6 +342,17 @@ export default function Play() {
                     >
                         <Undo2 size={16} />
                         Undo move
+                    </button>
+                )}
+
+                {challenge && !finished && (
+                    <button
+                        className="hint-button"
+                        disabled={loading || hint !== null}
+                        onClick={requestHint}
+                    >
+                        <Lightbulb size={16} />
+                        Get hint
                     </button>
                 )}
 
@@ -286,6 +394,11 @@ export default function Play() {
                         </div>
 
                         <div>
+                            <strong>{hintsUsed}</strong>
+                            <span>Hints used</span>
+                        </div>
+
+                        <div>
                             <strong>
                                 {challenge.optimal_distance}
                             </strong>
@@ -305,6 +418,28 @@ export default function Play() {
                             </div>
                         ))}
                     </div>
+
+                    {hint && (
+                        <div className="hint-panel">
+                            <Lightbulb size={20} />
+
+                            <div>
+                                <span>Suggested next move</span>
+                                <strong>{hint.next_article.title}</strong>
+                            </div>
+
+                            <button
+                                disabled={loading}
+                                onClick={() => void moveTo(hint.next_article)}
+                            >
+                                Follow hint
+                            </button>
+                        </div>
+                    )}
+
+                    {hintError && (
+                        <p className="explore-error">{hintError}</p>
+                    )}
 
                     <div className="explore-workspace">
                         <GraphVisualization
@@ -337,13 +472,62 @@ export default function Play() {
                                 }}
                             />
                         ) : (
-                            <aside className="article-sidebar">
+                            <aside className="article-sidebar game-results">
                                 <h2>Destination reached!</h2>
 
-                                <p>
-                                    You completed the challenge
-                                    in {moves} moves.
-                                </p>
+                                {loading && <p>Verifying your journey...</p>}
+
+                                {scoreError && (
+                                    <>
+                                        <p>{scoreError}</p>
+
+                                        <button
+                                            className="expand-button"
+                                            disabled={loading}
+                                            onClick={() => void submitScore(path)}
+                                        >
+                                            Retry verification
+                                        </button>
+                                    </>
+                                )}
+
+                                {score && (
+                                    <>
+                                        <div className="result-efficiency">
+                                            <strong>{score.efficiency}%</strong>
+                                            <span>Efficiency score</span>
+                                        </div>
+
+                                        {score.perfect && (
+                                            <p>Perfect! You found a shortest path.</p>
+                                        )}
+
+                                        <div className="result-stat">
+                                            <span>Your moves</span>
+                                            <strong>{score.player_moves}</strong>
+                                        </div>
+
+                                        <div className="result-stat">
+                                            <span>Optimal moves</span>
+                                            <strong>{score.optimal_moves}</strong>
+                                        </div>
+
+                                        <div className="result-stat">
+                                            <span>Extra moves</span>
+                                            <strong>{score.extra_moves}</strong>
+                                        </div>
+
+                                        <h3>Optimal journey</h3>
+
+                                        <div className="optimal-journey">
+                                            {score.optimal_path.map((article, index) => (
+                                                <div key={index}>
+                                                    {article.title}
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </>
+                                )}
                             </aside>
                         )}
                     </div>
