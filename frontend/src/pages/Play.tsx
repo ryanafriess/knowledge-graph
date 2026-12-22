@@ -20,6 +20,7 @@ import type {
     Difficulty,
     GraphData,
     GraphLink,
+    Hint,
     Score
 } from "../types/graph";
 

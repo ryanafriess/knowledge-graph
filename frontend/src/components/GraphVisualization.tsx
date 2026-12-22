@@ -95,6 +95,23 @@ function reconcileGraph(
     };
 }
 
+function getEndpointId(endpoint: unknown): number | undefined {
+    if (typeof endpoint === "number") {
+        return endpoint;
+    }
+
+    if (
+        typeof endpoint === "object" &&
+        endpoint !== null &&
+        "id" in endpoint &&
+        typeof endpoint.id === "number"
+    ) {
+        return endpoint.id;
+    }
+
+    return undefined;
+}
+
 export default function GraphVisualization({
     data,
     selectedId,
@@ -235,8 +252,8 @@ export default function GraphVisualization({
                     }}
 
                     linkColor={link => {
-                        const source = typeof link.source === "object" ? link.source.id : link.source;
-                        const target = typeof link.target === "object" ? link.target.id : link.target;
+                        const source = getEndpointId(link.source);
+                        const target = getEndpointId(link.target);
                         const travelled = journey?.some(
                             (id, index) =>
                                 id === target &&
