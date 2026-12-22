@@ -70,3 +70,5 @@ export interface GraphData {
 }
 
 export type NodeAction = | "expand" | "collapse" | "pin" | "focus" | "hide";
+
+export type NeighborSort = | "default" | "pagerank" | "related" | "niche";

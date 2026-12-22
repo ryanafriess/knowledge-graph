@@ -11,7 +11,8 @@ import type {
     Article,
     GraphData,
     GraphLink,
-    NodeAction
+    NodeAction,
+    NeighborSort
 } from "../types/graph";
 
 import "./Explore.css";
@@ -22,6 +23,12 @@ const EMPTY_GRAPH: GraphData = {
 };
 
 const EXPANSION_LIMITS = [5, 10, 20, 50];
+
+const RANKING_OPTIONS = [
+    { value: "pagerank", label: "Popular" },
+    { value: "related", label: "Related" },
+    { value: "niche", label: "Hidden gems" }
+] as const;
 
 function getReachable(
     data: GraphData,
@@ -102,6 +109,9 @@ export default function Explore() {
 
     const [selected, setSelected] =
         useState<Article | null>(null);
+    
+    const [ranking, setRanking] =
+        useState<NeighborSort>("pagerank");
 
     const [data, setData] =
         useState<GraphData>(EMPTY_GRAPH);
@@ -111,7 +121,7 @@ export default function Explore() {
 
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
-    const [topK, setTopK] = useState(20);
+    const [topK, setTopK] = useState(10);
 
     const requestId = useRef(0);
 
@@ -134,13 +144,37 @@ export default function Explore() {
         }
 
         try {
-            const response = await getNeighbors(
-                article.id,
-                "outgoing",
-                topK
+            const visibleIds = new Set(
+                reset ? [] : data.links.filter(link => link.source === article.id).map(link => link.target)
             );
 
-            if (id !== requestId.current) return;
+            const newNeighbors: Article[] = [];
+
+            let offset = 0;
+            const pageSize = 50;
+
+            while (newNeighbors.length < topK) {
+                const response = await getNeighbors(article.id, "outgoing", pageSize, offset, "", ranking);
+                if (id !== requestId.current) return;
+
+                for (const neighbor of response.neighbors) {
+                    if (!visibleIds.has(neighbor.id)) {
+                        newNeighbors.push(neighbor);
+                        visibleIds.add(neighbor.id);
+                    }
+
+                    if (newNeighbors.length === topK) break;
+                }
+
+                offset += response.neighbors.length;
+
+                if (
+                    response.neighbors.length === 0 ||
+                    offset >= response.total
+                ) {
+                    break;
+                }
+            }
 
             setData(previous => {
                 const nodes = new Map(
@@ -156,7 +190,7 @@ export default function Explore() {
 
                 nodes.set(article.id, article);
 
-                for (const neighbor of response.neighbors) {
+                for (const neighbor of newNeighbors) {
                     nodes.set(neighbor.id, neighbor);
 
                     links.set(
@@ -191,7 +225,6 @@ export default function Explore() {
 
     function resetGraph() {
         requestId.current += 1;
-
         setStart(null);
         setSelected(null);
         setData(EMPTY_GRAPH);
@@ -444,6 +477,26 @@ export default function Explore() {
                     </div>
                 </div>
 
+                <div className="expansion-limit">
+                    <span>Ranking</span>
+
+                    <div className="expansion-options">
+                        {RANKING_OPTIONS.map(option => (
+                            <button
+                                key={option.value}
+                                className={
+                                    ranking === option.value ? "active" : ""
+                                }
+                                aria-pressed={ranking === option.value}
+                                disabled={loading}
+                                onClick={() => setRanking(option.value)}
+                            >
+                                {option.label}
+                            </button>
+                        ))}
+                    </div>
+                </div>
+
                 <button
                     className="expand-button"
                     disabled={!selected || loading}
@@ -487,7 +540,8 @@ export default function Explore() {
 
                     {selected && (
                         <ArticleSidebar
-                            key={selected.id}
+                            ranking={ranking}
+                            key={`${selected.id}-${ranking}`}
                             article={selected}
                             visibleIds={
                                 new Set(

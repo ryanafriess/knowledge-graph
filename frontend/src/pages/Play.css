@@ -1,0 +1,101 @@
+.game-endpoints {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    margin: 24px 0;
+}
+
+.game-endpoints > div {
+    padding: 20px;
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+    border-radius: 12px;
+}
+
+.game-endpoints > div:last-child {
+    background: #eff6ff;
+    border-color: #bfdbfe;
+    color: #1d4ed8;
+}
+
+.game-endpoints span {
+    font-size: 13px;
+    color: #64748b;
+}
+
+.game-endpoints h2 {
+    margin: 8px 0 0;
+    font-size: 24px;
+}
+
+.game-stats {
+    display: flex;
+    gap: 40px;
+    margin: 24px 0;
+}
+
+.game-stats > div {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.game-stats strong {
+    font-size: 30px;
+}
+
+.game-stats span {
+    color: #64748b;
+    font-size: 13px;
+}
+
+.game-journey {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 24px;
+}
+
+.journey-step {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.journey-step strong {
+    background: #eff6ff;
+    color: #2563eb;
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-size: 14px;
+}
+
+.play-page .expansion-options button {
+    text-transform: capitalize;
+}
+
+.undo-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 16px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    background: white;
+    color: #475569;
+    font: inherit;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.15s;
+}
+
+.undo-button:hover:not(:disabled) {
+    background: #f1f5f9;
+}
+
+.undo-button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}

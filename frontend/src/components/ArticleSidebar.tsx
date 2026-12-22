@@ -4,14 +4,17 @@ import {
     Minus,
     ExternalLink,
     ChevronLeft,
-    ChevronRight
+    ChevronRight,
+    ArrowRight,
+    Search
 } from "lucide-react";
 
 import { getNeighbors } from "../api/client";
 
 import type {
     Article,
-    NeighborsResponse
+    NeighborsResponse,
+    NeighborSort
 } from "../types/graph";
 
 import "./ArticleSidebar.css";
@@ -21,19 +24,25 @@ const PAGE_SIZE = 20;
 interface ArticleSidebarProps {
     article: Article;
     visibleIds: Set<number>;
-    onReveal: (article: Article) => void;
-    onHide: (article: Article) => void;
+    onReveal?: (article: Article) => void;
+    onHide?: (article: Article) => void;
+    onMove?: (article: Article) => void;
+    disabled?: boolean;
+    ranking: NeighborSort;
 }
 
 export default function ArticleSidebar({
     article,
     visibleIds,
     onReveal,
-    onHide
+    onHide,
+    onMove,
+    disabled = false,
+    ranking
 }: ArticleSidebarProps) {
 
     const [offset, setOffset] = useState(0);
-
+    const [query, setQuery] = useState("");
     const [response, setResponse] =
         useState<NeighborsResponse | null>(null);
 
@@ -46,7 +55,9 @@ export default function ArticleSidebar({
             article.id,
             "outgoing",
             PAGE_SIZE,
-            offset
+            offset,
+            query,
+            ranking
         )
             .then(data => {
                 if (!cancelled) {
@@ -62,7 +73,14 @@ export default function ArticleSidebar({
         return () => {
             cancelled = true;
         };
-    }, [article.id, offset]);
+    }, [article.id, offset, query, ranking]);
+
+    function handleSearch(value: string) {
+        setQuery(value);
+        setOffset(0);
+        setResponse(null);
+        setError("");
+    }
 
     function changePage(newOffset: number) {
         setResponse(null);
@@ -99,6 +117,18 @@ export default function ArticleSidebar({
                 )}
             </div>
 
+            <div className="sidebar-search">
+                <Search size={16} />
+
+                <input
+                    type="search"
+                    aria-label="Search connections"
+                    placeholder="Search connections..."
+                    value={query}
+                    onChange={event => handleSearch(event.target.value)}
+                />
+            </div>
+
             <div className="sidebar-neighbors">
                 {error && <p>{error}</p>}
 
@@ -115,27 +145,40 @@ export default function ArticleSidebar({
                             className={`sidebar-neighbor ${
                                 visible ? "visible" : ""
                             }`}
-                            aria-label={`${visible ? "Hide" : "Reveal"} ${neighbor.title}`}
+                            disabled={disabled}
+                            aria-label={
+                                onMove
+                                    ? `Move to ${neighbor.title}`
+                                    : `${visible ? "Hide" : "Reveal"} ${neighbor.title}`
+                            }
                             onClick={() => {
-                                if (visible) {
-                                    onHide(neighbor);
+                                if (onMove) {
+                                    onMove(neighbor);
+                                } else if (visible) {
+                                    onHide?.(neighbor);
                                 } else {
-                                    onReveal(neighbor);
+                                    onReveal?.(neighbor);
                                 }
                             }}
                         >
                             <span>{neighbor.title}</span>
 
-                            {visible
-                                ? <Minus size={16} />
-                                : <Plus size={16} />
+                            {onMove
+                                ? <ArrowRight size={16} />
+                                : visible
+                                    ? <Minus size={16} />
+                                    : <Plus size={16} />
                             }
                         </button>
                     );
                 })}
 
                 {response?.total === 0 && (
-                    <p>No outgoing connections.</p>
+                    <p>
+                        {query
+                            ? "No matching connections."
+                            : "No outgoing connections."}
+                    </p>
                 )}
             </div>
 

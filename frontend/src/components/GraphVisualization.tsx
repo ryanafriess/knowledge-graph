@@ -17,12 +17,67 @@ interface GraphVisualizationProps {
         articleId: number,
         action: NodeAction
     ) => void;
+    journey?: number[];
 }
 
 function reconcileGraph(
     data: GraphData,
-    previous?: GraphData
+    previous?: GraphData,
+    journey?: number[]
 ): GraphData {
+    if (journey && journey.length > 0) {
+        const positions = new Map<number, {
+            x: number;
+            y: number;
+        }>();
+
+        const visited = [
+            ...new Set([...journey].reverse())
+        ].reverse();
+
+        visited.forEach((id, index) => {
+            positions.set(id, {
+                x: (index - visited.length + 1) * 120,
+                y: 0
+            });
+        });
+
+        const candidates = data.nodes.filter(
+            node => !positions.has(node.id)
+        );
+
+        candidates.forEach((node, index) => {
+            const middle = (candidates.length - 1) / 2;
+
+            const normalized = middle > 0
+                ? (index - middle) / middle
+                : 0;
+
+            positions.set(node.id, {
+                x: 90 + 70 * Math.sqrt(
+                    1 - normalized ** 2
+                ),
+                y: (index - middle) * 35
+            });
+        });
+
+        return {
+            nodes: data.nodes.map(node => {
+                const position = positions.get(node.id)!;
+
+                return {
+                    ...node,
+                    x: position.x,
+                    y: position.y,
+                    fx: position.x,
+                    fy: position.y
+                };
+            }),
+
+            links: data.links.map(link => ({ ...link }))
+        };
+    }
+
     const existingNodes = new Map(
         previous?.nodes.map(node => [node.id, node]) ?? []
     );
@@ -47,7 +102,8 @@ export default function GraphVisualization({
     pinnedIds,
     loading,
     onNodeClick,
-    onNodeAction
+    onNodeAction,
+    journey,
 }: GraphVisualizationProps) {
     const containerRef = useRef<HTMLDivElement>(null);
 
@@ -75,13 +131,13 @@ export default function GraphVisualization({
 
     const [layout, setLayout] = useState(() => ({
         source: data,
-        graph: reconcileGraph(data)
+        graph: reconcileGraph(data, undefined, journey)
     }));
 
     if (layout.source !== data) {
         setLayout({
             source: data,
-            graph: reconcileGraph(data, layout.graph)
+            graph: reconcileGraph(data, layout.graph, journey)
         });
     }
 
@@ -163,6 +219,13 @@ export default function GraphVisualization({
 
                         if (
                             typeof node.id === "number" &&
+                            journey?.includes(node.id)
+                        ) {
+                            return "#334155";
+                        }
+
+                        if (
+                            typeof node.id === "number" &&
                             pinnedIds.has(node.id)
                         ) {
                             return "#16a34a";
@@ -171,7 +234,18 @@ export default function GraphVisualization({
                         return "#4f8df5";
                     }}
 
-                    linkColor={() => "#a9c2e8"}
+                    linkColor={link => {
+                        const source = typeof link.source === "object" ? link.source.id : link.source;
+                        const target = typeof link.target === "object" ? link.target.id : link.target;
+                        const travelled = journey?.some(
+                            (id, index) =>
+                                id === target &&
+                                index > 0 &&
+                                journey[index - 1] === source
+                        );
+
+                        return travelled ? "#2563eb" : "#a9c2e8";
+                    }}
                     linkWidth={1.2}
 
                     linkDirectionalArrowLength={4}
@@ -186,6 +260,7 @@ export default function GraphVisualization({
                     }}
 
                     onNodeRightClick={(node, event) => {
+                        if (journey !== undefined) return;
                         if (
                             loading ||
                             typeof node.id !== "number"
@@ -224,7 +299,7 @@ export default function GraphVisualization({
 
                     onBackgroundRightClick={() => setMenu(null)}
 
-                    enableNodeDrag={true}
+                    enableNodeDrag={journey === undefined}
                     cooldownTicks={150}
                 />
             )}

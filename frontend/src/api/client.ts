@@ -8,7 +8,8 @@ import type {
     Challenge,
     HintResponse,
     Score,
-    VerifyRequest
+    VerifyRequest,
+    NeighborSort
 } from "../types/graph";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
@@ -51,12 +52,17 @@ export function getNeighbors(
     articleId: number,
     direction: Direction = "outgoing",
     limit: number = 50,
-    offset: number = 0
+    offset: number = 0,
+    q: string = "",
+    sort: NeighborSort = "default"
 ): Promise<NeighborsResponse> {
+
     const params = new URLSearchParams({
         direction,
         limit: String(limit),
-        offset: String(offset)
+        offset: String(offset),
+        q,
+        sort
     });
 
     return request<NeighborsResponse>(

@@ -9,6 +9,8 @@ from pydantic import BaseModel, StrictInt
 from .graph.graph import KnowledgeGraph
 from .graph.bfs import bfs
 from .graph.bidirectional_bfs import bidirectional_bfs
+from .graph.pagerank import compute_pagerank
+from .graph.similarity import rank_related
 
 class VerifyRequest(BaseModel):
     start_id: StrictInt
@@ -33,6 +35,7 @@ app.add_middleware(
 )
 
 graph = KnowledgeGraph(GRAPH_PATH)
+pagerank_scores = compute_pagerank(graph)
 
 @app.get("/")
 def root():
@@ -68,7 +71,8 @@ def get_neighbors(
     direction: Literal["outgoing", "incoming"] = "outgoing",
     limit: int = Query(50, ge=1, le=500),
     offset: int = Query(0, ge=0),
-    q: str = ""
+    q: str = "",
+    sort: Literal["default", "pagerank", "related", "niche"] = "default"
 ):
     if not graph.validate_article(article_id):
         raise HTTPException(
@@ -84,6 +88,15 @@ def get_neighbors(
     query = q.strip().casefold()
     if query:
         neighbors = [neighbor_id for neighbor_id in neighbors if query in graph.get_article(neighbor_id)["title"].casefold()]
+
+    if sort == "pagerank":
+        neighbors = sorted(neighbors, key=lambda neighbor_id: (-pagerank_scores[neighbor_id], neighbor_id))
+
+    elif sort == "related":
+        neighbors = rank_related(graph, article_id, neighbors)
+
+    elif sort == "niche":
+        neighbors = sorted(neighbors, key=lambda neighbor_id: (pagerank_scores[neighbor_id], neighbor_id))
 
     return {
         "article": graph.get_article(article_id),
