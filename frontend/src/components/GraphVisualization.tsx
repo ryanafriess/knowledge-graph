@@ -1,24 +1,63 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import ForceGraph2D from "react-force-graph-2d";
 
-import type { GraphData } from "../types/graph";
+import type { GraphData, NodeAction } from "../types/graph";
+import NodeContextMenu from "./NodeContextMenu";
 
 import "./GraphVisualization.css";
 
 interface GraphVisualizationProps {
     data: GraphData;
     selectedId?: number;
+    rootId: number;
+    pinnedIds: Set<number>;
+    loading: boolean;
     onNodeClick: (articleId: number) => void;
+    onNodeAction: (
+        articleId: number,
+        action: NodeAction
+    ) => void;
+}
+
+function reconcileGraph(
+    data: GraphData,
+    previous?: GraphData
+): GraphData {
+    const existingNodes = new Map(
+        previous?.nodes.map(node => [node.id, node]) ?? []
+    );
+
+    return {
+        nodes: data.nodes.map(node => {
+            const existing = existingNodes.get(node.id);
+            if (existing) {
+                return existing;
+            }
+            return { ...node };
+        }),
+
+        links: data.links.map(link => ({ ...link }))
+    };
 }
 
 export default function GraphVisualization({
     data,
     selectedId,
-    onNodeClick
+    rootId,
+    pinnedIds,
+    loading,
+    onNodeClick,
+    onNodeAction
 }: GraphVisualizationProps) {
     const containerRef = useRef<HTMLDivElement>(null);
 
     const [width, setWidth] = useState(0);
+
+    const [menu, setMenu] = useState<{
+        articleId: number;
+        x: number;
+        y: number;
+    } | null>(null);
 
     useEffect(() => {
         const container = containerRef.current;
@@ -34,15 +73,56 @@ export default function GraphVisualization({
         return () => observer.disconnect();
     }, []);
 
-    const graphData = useMemo(() => ({
-        nodes: data.nodes.map(node => ({ ...node })),
-        links: data.links.map(link => ({ ...link }))
-    }), [data]);
+    const [layout, setLayout] = useState(() => ({
+        source: data,
+        graph: reconcileGraph(data)
+    }));
+
+    if (layout.source !== data) {
+        setLayout({
+            source: data,
+            graph: reconcileGraph(data, layout.graph)
+        });
+    }
+
+    const graphData = layout.graph;
+
+    useEffect(() => {
+        if (!menu) return;
+
+        function handleKeyDown(event: KeyboardEvent) {
+            if (event.key === "Escape") {
+                setMenu(null);
+            }
+        }
+
+        function handlePointerDown(event: PointerEvent) {
+            if (
+                event.target instanceof Element &&
+                !event.target.closest(".node-context-menu")
+            ) {
+                setMenu(null);
+            }
+        }
+
+        window.addEventListener("keydown", handleKeyDown);
+        window.addEventListener("pointerdown", handlePointerDown);
+
+        return () => {
+            window.removeEventListener("keydown", handleKeyDown);
+            window.removeEventListener("pointerdown", handlePointerDown);
+        };
+    }, [menu]);
+
+    const menuArticle = data.nodes.find(
+        node => node.id === menu?.articleId
+    );
 
     return (
         <div
             ref={containerRef}
             className="graph-container"
+            onContextMenu={e => e.preventDefault()}
         >
             {width > 0 && (
                 <ForceGraph2D
@@ -76,11 +156,20 @@ export default function GraphVisualization({
                         ctx.fillText(label, node.x, node.y + 8);
                     }}
 
-                    nodeColor={node =>
-                        node.id === selectedId
-                            ? "#1d4ed8"
-                            : "#4f8df5"
-                    }
+                    nodeColor={node => {
+                        if (node.id === selectedId) {
+                            return "#1d4ed8";
+                        }
+
+                        if (
+                            typeof node.id === "number" &&
+                            pinnedIds.has(node.id)
+                        ) {
+                            return "#16a34a";
+                        }
+
+                        return "#4f8df5";
+                    }}
 
                     linkColor={() => "#a9c2e8"}
                     linkWidth={1.2}
@@ -89,13 +178,68 @@ export default function GraphVisualization({
                     linkDirectionalArrowRelPos={1}
 
                     onNodeClick={node => {
+                        setMenu(null);
+
                         if (typeof node.id === "number") {
                             onNodeClick(node.id);
                         }
                     }}
 
+                    onNodeRightClick={(node, event) => {
+                        if (
+                            loading ||
+                            typeof node.id !== "number"
+                        ) {
+                            return;
+                        }
+
+                        const container = containerRef.current;
+
+                        if (!container) return;
+
+                        const rect = container.getBoundingClientRect();
+
+                        setMenu({
+                            articleId: node.id,
+
+                            x: Math.max(
+                                8,
+                                Math.min(
+                                    event.clientX - rect.left,
+                                    rect.width - 208
+                                )
+                            ),
+
+                            y: Math.max(
+                                8,
+                                Math.min(
+                                    event.clientY - rect.top,
+                                    rect.height - 230
+                                )
+                            )
+                        });
+                    }}
+
+                    onBackgroundClick={() => setMenu(null)}
+
+                    onBackgroundRightClick={() => setMenu(null)}
+
                     enableNodeDrag={true}
                     cooldownTicks={150}
+                />
+            )}
+
+            {menu && menuArticle && !loading && (
+                <NodeContextMenu
+                    title={menuArticle.title}
+                    x={menu.x}
+                    y={menu.y}
+                    pinned={pinnedIds.has(menuArticle.id)}
+                    isRoot={menuArticle.id === rootId}
+                    onAction={action => {
+                        setMenu(null);
+                        onNodeAction(menuArticle.id, action);
+                    }}
                 />
             )}
         </div>

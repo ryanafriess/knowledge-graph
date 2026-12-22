@@ -1,0 +1,71 @@
+.node-context-menu {
+    position: absolute;
+    z-index: 100;
+    width: 200px;
+    max-width: calc(100% - 16px);
+    padding: 6px;
+
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+
+    box-shadow: 0 8px 20px rgba(17, 24, 39, 0.08);
+}
+
+.context-menu-title {
+    padding: 8px;
+    margin-bottom: 4px;
+
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+
+    font-size: 12px;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.node-context-menu button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+
+    width: 100%;
+    padding: 9px 8px;
+
+    background: transparent;
+    color: var(--text);
+    border: none;
+    border-radius: 5px;
+
+    text-align: left;
+    font-size: 13px;
+}
+
+.node-context-menu button:hover:not(:disabled) {
+    background: var(--surface-hover);
+}
+
+.node-context-menu button:focus-visible {
+    outline: 2px solid rgba(37, 99, 235, 0.4);
+    outline-offset: -2px;
+}
+
+.node-context-menu button svg {
+    flex-shrink: 0;
+    color: var(--primary);
+}
+
+.node-context-menu button.danger,
+.node-context-menu button.danger svg {
+    color: #dc2626;
+}
+
+.node-context-menu button.danger:hover:not(:disabled) {
+    background: rgba(220, 38, 38, 0.07);
+}
+
+.node-context-menu button:disabled {
+    opacity: 0.45;
+}

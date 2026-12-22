@@ -1,11 +1,12 @@
 .graph-container {
+    position: relative;
     width: 100%;
     min-width: 0;
     height: 550px;
 
-    background: #fff;
+    background: #ffffff;
     border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: 16px;
 
     overflow: hidden;
 }

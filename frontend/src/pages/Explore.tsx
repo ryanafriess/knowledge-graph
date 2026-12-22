@@ -9,7 +9,9 @@ import { getNeighbors } from "../api/client";
 
 import type {
     Article,
-    GraphData
+    GraphData,
+    GraphLink,
+    NodeAction
 } from "../types/graph";
 
 import "./Explore.css";
@@ -21,6 +23,79 @@ const EMPTY_GRAPH: GraphData = {
 
 const EXPANSION_LIMITS = [5, 10, 20, 50];
 
+function getReachable(
+    data: GraphData,
+    roots: number[]
+): Map<number, GraphLink | null> {
+    const adjacency = new Map<
+        number,
+        { id: number; link: GraphLink }[]
+    >();
+
+    for (const link of data.links) {
+        if (!adjacency.has(link.source)) {
+            adjacency.set(link.source, []);
+        }
+
+        if (!adjacency.has(link.target)) {
+            adjacency.set(link.target, []);
+        }
+
+        adjacency.get(link.source)!.push({
+            id: link.target,
+            link
+        });
+
+        adjacency.get(link.target)!.push({
+            id: link.source,
+            link
+        });
+    }
+
+    const parents = new Map<number, GraphLink | null>();
+    const queue = [...new Set(roots)];
+
+    for (const root of queue) {
+        parents.set(root, null);
+    }
+
+    for (let i = 0; i < queue.length; i++) {
+        const current = queue[i];
+
+        for (const neighbor of adjacency.get(current) ?? []) {
+            if (!parents.has(neighbor.id)) {
+                parents.set(neighbor.id, neighbor.link);
+                queue.push(neighbor.id);
+            }
+        }
+    }
+
+    return parents;
+}
+
+function pruneGraph(
+    data: GraphData,
+    rootId: number,
+    pinnedIds: Set<number>
+): GraphData {
+    const reachable = getReachable(
+        data,
+        [rootId, ...pinnedIds]
+    );
+
+    return {
+        nodes: data.nodes.filter(
+            node => reachable.has(node.id)
+        ),
+
+        links: data.links.filter(
+            link =>
+                reachable.has(link.source) &&
+                reachable.has(link.target)
+        )
+    };
+}
+
 export default function Explore() {
     const [start, setStart] =
         useState<Article | null>(null);
@@ -31,12 +106,15 @@ export default function Explore() {
     const [data, setData] =
         useState<GraphData>(EMPTY_GRAPH);
 
+    const [pinnedIds, setPinnedIds] =
+        useState<Set<number>>(new Set());
+
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
+    const [topK, setTopK] = useState(20);
 
     const requestId = useRef(0);
 
-    const [topK, setTopK] = useState(20);
 
     async function expandArticle(
         article: Article,
@@ -117,6 +195,7 @@ export default function Explore() {
         setStart(null);
         setSelected(null);
         setData(EMPTY_GRAPH);
+        setPinnedIds(new Set());
         setLoading(false);
         setError("");
     }
@@ -127,7 +206,9 @@ export default function Explore() {
             return;
         }
 
+        setPinnedIds(new Set());
         setStart(article);
+
         void expandArticle(article, true);
     }
 
@@ -140,6 +221,171 @@ export default function Explore() {
 
         if (article) {
             setSelected(article);
+        }
+    }
+
+    function updateGraph(
+        nextData: GraphData,
+        nextPins: Set<number> = pinnedIds
+    ) {
+        if (!start) return;
+
+        const nextGraph = pruneGraph(
+            nextData,
+            start.id,
+            nextPins
+        );
+
+        setData(nextGraph);
+        setPinnedIds(nextPins);
+
+        if (
+            selected &&
+            !nextGraph.nodes.some(
+                node => node.id === selected.id
+            )
+        ) {
+            setSelected(start);
+        }
+    }
+
+    function revealNeighbor(neighbor: Article) {
+        if (!selected || loading) return;
+
+        const sourceId = selected.id;
+
+        setData(previous => {
+            const nodeExists = previous.nodes.some(
+                node => node.id === neighbor.id
+            );
+
+            const linkExists = previous.links.some(
+                link =>
+                    link.source === sourceId &&
+                    link.target === neighbor.id
+            );
+
+            return {
+                nodes: nodeExists
+                    ? previous.nodes
+                    : [...previous.nodes, neighbor],
+
+                links: linkExists
+                    ? previous.links
+                    : [
+                        ...previous.links,
+                        {
+                            source: sourceId,
+                            target: neighbor.id
+                        }
+                    ]
+            };
+        });
+    }
+
+    function hideNeighbor(neighbor: Article) {
+        if (!selected || !start || loading) return;
+
+        const links = data.links.filter(
+            link => !(
+                link.source === selected.id &&
+                link.target === neighbor.id
+            )
+        );
+
+        updateGraph({
+            ...data,
+            links
+        });
+    }
+
+    function handleNodeAction(
+        articleId: number,
+        action: NodeAction
+    ) {
+        if (loading || !start) return;
+
+        const article = data.nodes.find(
+            node => node.id === articleId
+        );
+
+        if (!article) return;
+
+        switch (action) {
+            case "expand":
+                void expandArticle(article);
+                break;
+
+            case "collapse": {
+                const reachable = getReachable(
+                    data,
+                    [start.id, ...pinnedIds]
+                );
+
+                const parentLink = reachable.get(articleId);
+
+                const links = data.links.filter(link => {
+                    if (link === parentLink) {
+                        return true;
+                    }
+
+                    return link.source !== articleId;
+                });
+
+                updateGraph({
+                    ...data,
+                    links
+                });
+
+                break;
+            }
+
+            case "pin": {
+                const nextPins = new Set(pinnedIds);
+
+                if (nextPins.has(articleId)) {
+                    nextPins.delete(articleId);
+                } else {
+                    nextPins.add(articleId);
+                }
+
+                updateGraph(data, nextPins);
+
+                break;
+            }
+
+            case "focus":
+                setPinnedIds(new Set());
+                setStart(article);
+
+                void expandArticle(article, true);
+
+                break;
+
+            case "hide": {
+                // The starting article cannot be hidden
+                if (articleId === start.id) return;
+
+                const nextPins = new Set(pinnedIds);
+                nextPins.delete(articleId);
+
+                updateGraph(
+                    {
+                        nodes: data.nodes.filter(
+                            node => node.id !== articleId
+                        ),
+
+                        links: data.links.filter(
+                            link =>
+                                link.source !== articleId &&
+                                link.target !== articleId
+                        )
+                    },
+                    nextPins
+                );
+
+                break;
+            }
         }
     }
 
@@ -217,17 +463,26 @@ export default function Explore() {
                 <span>
                     {data.nodes.length} articles ·{" "}
                     {data.links.length} connections
+
+                    {pinnedIds.size > 0 && (
+                        <> · {pinnedIds.size} pinned</>
+                    )}
                 </span>
 
                 {loading && <span>Expanding...</span>}
             </div>
 
-            {data.nodes.length > 0 ? (
+            {start && data.nodes.length > 0 ? (
                 <div className="explore-workspace">
                     <GraphVisualization
+                        key={start.id}
                         data={data}
                         selectedId={selected?.id}
+                        rootId={start.id}
+                        pinnedIds={pinnedIds}
+                        loading={loading}
                         onNodeClick={handleNodeClick}
+                        onNodeAction={handleNodeAction}
                     />
 
                     {selected && (
@@ -251,6 +506,7 @@ export default function Explore() {
             ) : (
                 <div className="explore-empty">
                     <h2>Where will you start?</h2>
+
                     <p>
                         Search for an article to begin
                         exploring the knowledge graph.
@@ -258,117 +514,10 @@ export default function Explore() {
                 </div>
             )}
 
-            {/* {selected && (
-                <div className="explore-selected">
-                    <div>
-                        <span>Selected article</span>
-                        <h2>{selected.title}</h2>
-                    </div>
-
-                    <a
-                        href={`https://en.wikipedia.org/wiki/${selected.slug}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                    >
-                        Read on Wikipedia ↗
-                    </a>
-                </div>
-            )} */}
-
             <p className="explore-instructions">
-                Click a node to expand · Drag to reposition ·
-                Scroll to zoom
+                Click to select · Right-click for actions ·
+                Drag to reposition · Scroll to zoom
             </p>
         </div>
     );
-
-    function revealNeighbor(neighbor: Article) {
-        if (!selected) return;
-
-        const sourceId = selected.id;
-
-        setData(previous => {
-            const nodeExists = previous.nodes.some(
-                node => node.id === neighbor.id
-            );
-
-            const linkExists = previous.links.some(
-                link =>
-                    link.source === sourceId &&
-                    link.target === neighbor.id
-            );
-
-            return {
-                nodes: nodeExists
-                    ? previous.nodes
-                    : [...previous.nodes, neighbor],
-
-                links: linkExists
-                    ? previous.links
-                    : [
-                        ...previous.links,
-                        {
-                            source: sourceId,
-                            target: neighbor.id
-                        }
-                    ]
-            };
-        });
-    }
-
-    function hideNeighbor(neighbor: Article) {
-        if (!selected || !start) return;
-
-        const sourceId = selected.id;
-        const rootId = start.id;
-
-        setData(previous => {
-            const links = previous.links.filter(
-                link => !(
-                    link.source === sourceId &&
-                    link.target === neighbor.id
-                )
-            );
-
-            const adjacency = new Map<number, number[]>();
-
-            for (const link of links) {
-                if (!adjacency.has(link.source)) {
-                    adjacency.set(link.source, []);
-                }
-
-                if (!adjacency.has(link.target)) {
-                    adjacency.set(link.target, []);
-                }
-
-                adjacency.get(link.source)!.push(link.target);
-                adjacency.get(link.target)!.push(link.source);
-            }
-
-            const visited = new Set<number>([rootId]);
-            const stack = [rootId];
-
-            while (stack.length > 0) {
-                const current = stack.pop()!;
-
-                for (const next of adjacency.get(current) ?? []) {
-                    if (!visited.has(next)) {
-                        visited.add(next);
-                        stack.push(next);
-                    }
-                }
-            }
-
-            return {
-                nodes: previous.nodes.filter(
-                    node => visited.has(node.id)
-                ),
-                links: links.filter(
-                    link =>
-                        visited.has(link.source) &&
-                        visited.has(link.target)
-                )
-            };
-        });
-    }
 }

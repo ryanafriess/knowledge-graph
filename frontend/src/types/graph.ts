@@ -68,3 +68,5 @@ export interface GraphData {
     nodes: Article[];
     links: GraphLink[];
 }
+
+export type NodeAction = | "expand" | "collapse" | "pin" | "focus" | "hide";
