@@ -1,0 +1,8 @@
+.page-content {
+    width: 100%;
+    max-width: 1440px;
+    min-height: calc(100vh - 69px);
+    margin: 0 auto;
+    padding: 48px 5%;
+    background: var(--background);
+}

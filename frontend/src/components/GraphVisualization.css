@@ -1,0 +1,15 @@
+.graph-container {
+    width: 100%;
+    min-width: 0;
+    height: 550px;
+
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+
+    overflow: hidden;
+}
+
+.graph-container canvas {
+    display: block;
+}
