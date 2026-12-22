@@ -3,7 +3,7 @@ from time import perf_counter
 from backend.app.graph.graph import KnowledgeGraph
 
 
-ROOT_DIR = Path("/Users/ryanfriess/projects/knowledge-graph")
+ROOT_DIR = Path(__file__).resolve().parents[2]
 GRAPH_PATH = ROOT_DIR / "data" / "processed" / "graph.json"
 
 

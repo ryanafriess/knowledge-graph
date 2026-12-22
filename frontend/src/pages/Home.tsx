@@ -7,19 +7,19 @@ import "./Home.css";
 const modes = [
     {
         title: "Explore",
-        description: "Get lost in a network of ideas. Discover where your curiosity takes you.",
+        description: "Expand an article's outgoing links and see where each page leads.",
         path: "/explore",
         icon: Network
     },
     {
         title: "Connect",
-        description: "Discover the shortest path between two seemingly unrelated topics.",
+        description: "Find the shortest path through linked pages between two articles.",
         path: "/connect",
         icon: Route
     },
     {
         title: "Play",
-        description: "Navigate between articles in as few moves as possible.",
+        description: "Reach the destination by following links, using as few moves as you can.",
         path: "/play",
         icon: Gamepad2
     }
@@ -32,17 +32,16 @@ export default function Home() {
                 <HeroGraph />
 
                 <span className="hero-label">
-                    A DIFFERENT WAY TO DISCOVER
+                    ARTICLE KNOWLEDGE GRAPH
                 </span>
 
                 <h1>
-                    Everything is <span>connected.</span>
+                    Explore the links <span>between articles.</span>
                 </h1>
 
                 <p>
-                    Explore the invisible connections between
-                    the world's knowledge. Follow your curiosity
-                    and see where it takes you.
+                    Search for a page, follow its outgoing links,
+                    or find a route to another article.
                 </p>
             </section>
 

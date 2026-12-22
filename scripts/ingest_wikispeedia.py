@@ -2,7 +2,7 @@ from pathlib import Path
 from urllib.parse import unquote
 import json
 
-ROOT_DIR = Path("/Users/ryanfriess/projects/knowledge-graph")
+ROOT_DIR = Path(__file__).resolve().parents[2]
 DATA_DIR = (ROOT_DIR / "data" / "raw" / "wikispeedia_paths-and-graph")
 OUTPUT_DIR = ROOT_DIR / "data" / "processed"
 

@@ -76,11 +76,11 @@ export default function Connect() {
                     CONNECT ANYTHING
                 </span>
 
-                <h1>Find the connection.</h1>
+                <h1>Find a path between two articles.</h1>
 
                 <p>
-                    Discover the shortest path between
-                    two seemingly unrelated topics.
+                    Choose a starting article and destination to see
+                    the shortest route through outgoing links.
                 </p>
             </header>
 
@@ -145,12 +145,12 @@ export default function Connect() {
 
             {result && !result.found && (
                 <section className="connect-result">
-                    <h2>No connection found</h2>
+                    <h2>No path found</h2>
 
                     <p>
-                        No directed path exists between
-                        {` ${result.start.title} and `}
-                        {result.target.title}.
+                        No path leads from {result.start.title} to{" "}
+                        {result.target.title} when following links
+                        in this direction.
                     </p>
 
                     <p>
@@ -162,7 +162,7 @@ export default function Connect() {
 
             {result && result.found && (
                 <section className="connect-result">
-                    <h2>Connection found</h2>
+                    <h2>Shortest path found</h2>
 
                     <div className="connect-stats">
                         <div>

@@ -17,7 +17,7 @@ class VerifyRequest(BaseModel):
     end_id: StrictInt
     path: list[StrictInt]
 
-ROOT_DIR = Path("/Users/ryanfriess/projects/knowledge-graph")
+ROOT_DIR = Path(__file__).resolve().parents[2]
 GRAPH_PATH = ROOT_DIR / "data" / "processed" / "graph.json"
 
 app = FastAPI(

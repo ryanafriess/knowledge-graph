@@ -429,11 +429,11 @@ export default function Explore() {
                     EXPLORE THE NETWORK
                 </span>
 
-                <h1>Follow your curiosity.</h1>
+                <h1>Explore article connections.</h1>
 
                 <p>
-                    Discover how the world's knowledge
-                    is connected, one article at a time.
+                    Search for an article to see its outgoing links,
+                    then expand the graph to follow related pages.
                 </p>
             </header>
 
@@ -559,11 +559,11 @@ export default function Explore() {
                 </div>
             ) : (
                 <div className="explore-empty">
-                    <h2>Where will you start?</h2>
+                    <h2>Choose an article to begin.</h2>
 
                     <p>
-                        Search for an article to begin
-                        exploring the knowledge graph.
+                        Search by title to load its outgoing links
+                        into the graph.
                     </p>
                 </div>
             )}
