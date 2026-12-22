@@ -220,3 +220,73 @@
     opacity: 0.5;
     cursor: not-allowed;
 }
+
+.play-mode-selector {
+    display: flex;
+    margin-bottom: 24px;
+}
+
+.custom-challenge-inputs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+@media (max-width: 640px) {
+    .custom-challenge-inputs {
+        grid-template-columns: 1fr;
+    }
+}
+
+.share-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 16px;
+    background: white;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    color: #475569;
+    font: inherit;
+    cursor: pointer;
+}
+
+.share-button:hover:not(:disabled) {
+    background: #f1f5f9;
+}
+
+.share-button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.share-challenge-link {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 16px;
+    margin-bottom: 20px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+}
+
+.share-challenge-link span {
+    font-size: 13px;
+    color: #16a34a;
+}
+
+.share-challenge-link input {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 10px 12px;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    background: white;
+    color: #334155;
+    font: inherit;
+    font-size: 13px;
+}

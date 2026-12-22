@@ -1,15 +1,17 @@
-import { useMemo, useState } from "react";
-import { Undo2 } from "lucide-react";
-import { Lightbulb } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Undo2, Share2, Lightbulb } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
 
 import GraphVisualization from "../components/GraphVisualization";
 import ArticleSidebar from "../components/ArticleSidebar";
+import ArticleSearch from "../components/ArticleSearch";
 
 import {
     getChallenge,
     getNeighbors,
     verifyChallenge,
-    getHint
+    getHint,
+    getCustomChallenge
 } from "../api/client";
 
 import type {
@@ -40,6 +42,21 @@ export default function Play() {
     const [challenge, setChallenge] =
         useState<Challenge | null>(null);
 
+    const [mode, setMode] =
+        useState<"random" | "custom">("random");
+    const [customStart, setCustomStart] =
+        useState<Article | null>(null);
+    const [customTarget, setCustomTarget] =
+        useState<Article | null>(null);
+
+    const [searchParams, setSearchParams] = useSearchParams();
+
+    const [shareUrl, setShareUrl] = useState("");
+    const [shareMessage, setShareMessage] = useState("");
+
+    const sharedStart = searchParams.get("start");
+    const sharedTarget = searchParams.get("target");
+
     const [path, setPath] = useState<Article[]>([]);
 
     const [neighbors, setNeighbors] =
@@ -64,6 +81,110 @@ export default function Play() {
     const [hintsUsed, setHintsUsed] = useState(0);
     const [hintError, setHintError] = useState("");
 
+    const initializeGame = useCallback((
+        nextChallenge: Challenge,
+        nextNeighbors: Article[]
+    ) => {
+        setChallenge(nextChallenge);
+        setPath([nextChallenge.start]);
+        setNeighbors(nextNeighbors);
+
+        setScore(null);
+        setScoreError("");
+
+        setHint(null);
+        setHintsUsed(0);
+        setHintError("");
+
+        setShareUrl("");
+        setShareMessage("");
+    }, []);
+
+    useEffect(() => {
+        if (sharedStart === null && sharedTarget === null) {
+            setLoading(false);
+            return;
+        }
+
+        if (
+            sharedStart === null ||
+            sharedTarget === null ||
+            !/^\d+$/.test(sharedStart) ||
+            !/^\d+$/.test(sharedTarget)
+        ) {
+            setError("Invalid challenge URL.");
+            setLoading(false);
+            return;
+        }
+
+        const startId = Number(sharedStart);
+        const targetId = Number(sharedTarget);
+
+        if (
+            !Number.isSafeInteger(startId) ||
+            !Number.isSafeInteger(targetId) ||
+            startId === targetId
+        ) {
+            setError("Invalid challenge URL.");
+            setLoading(false);
+            return;
+        }
+
+        let cancelled = false;
+
+        async function loadSharedChallenge() {
+            setLoading(true);
+            setError("");
+
+            try {
+                const nextChallenge = await getCustomChallenge(
+                    startId,
+                    targetId
+                );
+
+                if (cancelled) return;
+
+                const response = await getNeighbors(
+                    nextChallenge.start.id,
+                    "outgoing",
+                    TOP_K,
+                    0,
+                    "",
+                    "pagerank"
+                );
+
+                if (cancelled) return;
+
+                initializeGame(
+                    nextChallenge,
+                    response.neighbors
+                );
+
+                setMode("custom");
+                setCustomStart(nextChallenge.start);
+                setCustomTarget(nextChallenge.target);
+            } catch (err) {
+                if (!cancelled) {
+                    setError(
+                        err instanceof Error
+                            ? err.message
+                            : "Unable to load shared challenge."
+                    );
+                }
+            } finally {
+                if (!cancelled) {
+                    setLoading(false);
+                }
+            }
+        }
+
+        void loadSharedChallenge();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [sharedStart, sharedTarget, initializeGame]);
+
     async function startGame() {
         if (loading) return;
 
@@ -71,8 +192,26 @@ export default function Play() {
         setError("");
 
         try {
-            const nextChallenge =
-                await getChallenge(difficulty);
+            let nextChallenge: Challenge;
+
+            if (mode === "custom") {
+                if (!customStart || !customTarget) {
+                    throw new Error("Select both articles.");
+                }
+
+                if (customStart.id === customTarget.id) {
+                    throw new Error(
+                        "Starting and destination articles must be different."
+                    );
+                }
+
+                nextChallenge = await getCustomChallenge(
+                    customStart.id,
+                    customTarget.id
+                );
+            } else {
+                nextChallenge = await getChallenge(difficulty);
+            }
 
             const response = await getNeighbors(
                 nextChallenge.start.id,
@@ -83,14 +222,15 @@ export default function Play() {
                 "pagerank"
             );
 
-            setChallenge(nextChallenge);
-            setScore(null);
-            setScoreError("");
-            setHint(null);
-            setHintsUsed(0);
-            setHintError("");
-            setPath([nextChallenge.start]);
-            setNeighbors(response.neighbors);
+            initializeGame(nextChallenge, response.neighbors);
+            if (sharedStart !== null || sharedTarget !== null) {
+                const params = new URLSearchParams(searchParams);
+
+                params.delete("start");
+                params.delete("target");
+
+                setSearchParams(params, { replace: true });
+            }
         } catch (err) {
             setError(
                 err instanceof Error
@@ -255,6 +395,31 @@ export default function Play() {
         }
     }
 
+    async function shareChallenge() {
+        if (!challenge) return;
+
+        const url = new URL(window.location.href);
+
+        url.searchParams.set(
+            "start",
+            String(challenge.start.id)
+        );
+
+        url.searchParams.set(
+            "target",
+            String(challenge.target.id)
+        );
+
+        setShareUrl(url.toString());
+
+        try {
+            await navigator.clipboard.writeText(url.toString());
+            setShareMessage("Link copied!");
+        } catch {
+            setShareMessage("Copy the link below.");
+        }
+    }
+
     const graphData = useMemo<GraphData>(() => {
         const nodes = new Map<number, Article>();
         const links = new Map<string, GraphLink>();
@@ -311,28 +476,68 @@ export default function Play() {
                 </p>
             </header>
 
-            <div className="explore-expansion-controls">
-                <div className="expansion-limit">
-                    <span>Difficulty</span>
+            <div className="play-mode-selector">
+                <div className="expansion-options">
+                    <button
+                        className={mode === "random" ? "active" : ""}
+                        disabled={loading}
+                        aria-pressed={mode === "random"}
+                        onClick={() => setMode("random")}
+                    >
+                        Random challenge
+                    </button>
 
-                    <div className="expansion-options">
-                        {DIFFICULTIES.map(option => (
-                            <button
-                                key={option}
-                                className={
-                                    difficulty === option
-                                        ? "active"
-                                        : ""
-                                }
-                                disabled={loading}
-                                aria-pressed={difficulty === option}
-                                onClick={() => setDifficulty(option)}
-                            >
-                                {option}
-                            </button>
-                        ))}
-                    </div>
+                    <button
+                        className={mode === "custom" ? "active" : ""}
+                        disabled={loading}
+                        aria-pressed={mode === "custom"}
+                        onClick={() => setMode("custom")}
+                    >
+                        Custom challenge
+                    </button>
                 </div>
+            </div>
+
+            {mode === "custom" && (
+                <div className="custom-challenge-inputs">
+                    <ArticleSearch
+                        label="Starting article"
+                        value={customStart}
+                        onChange={setCustomStart}
+                    />
+
+                    <ArticleSearch
+                        label="Destination article"
+                        value={customTarget}
+                        onChange={setCustomTarget}
+                    />
+                </div>
+            )}
+
+            <div className="explore-expansion-controls">
+                {mode === "random" && (
+                    <div className="expansion-limit">
+                        <span>Difficulty</span>
+
+                        <div className="expansion-options">
+                            {DIFFICULTIES.map(option => (
+                                <button
+                                    key={option}
+                                    className={
+                                        difficulty === option
+                                            ? "active"
+                                            : ""
+                                    }
+                                    disabled={loading}
+                                    aria-pressed={difficulty === option}
+                                    onClick={() => setDifficulty(option)}
+                                >
+                                    {option}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                )}
 
                 {challenge && (
                     <button
@@ -356,18 +561,54 @@ export default function Play() {
                     </button>
                 )}
 
+                {challenge && (
+                    <button
+                        className="share-button"
+                        disabled={loading}
+                        onClick={shareChallenge}
+                    >
+                        <Share2 size={16} />
+                        Share challenge
+                    </button>
+                )}
+
                 <button
                     className="expand-button"
-                    disabled={loading}
+                    disabled={
+                        loading ||
+                        (
+                            mode === "custom" &&
+                            (
+                                !customStart ||
+                                !customTarget ||
+                                customStart.id === customTarget.id
+                            )
+                        )
+                    }
                     onClick={startGame}
                 >
                     {loading
                         ? "Loading..."
-                        : challenge
-                            ? "New challenge"
-                            : "Start challenge"}
+                        : mode === "custom"
+                            ? "Start custom challenge"
+                            : challenge
+                                ? "New challenge"
+                                : "Start challenge"}
                 </button>
             </div>
+
+            {shareUrl && (
+                <div className="share-challenge-link">
+                    <span role="status">{shareMessage}</span>
+
+                    <input
+                        aria-label="Shareable challenge URL"
+                        value={shareUrl}
+                        readOnly
+                        onFocus={event => event.target.select()}
+                    />
+                </div>
+            )}
 
             {error && (
                 <p className="explore-error">{error}</p>
