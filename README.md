@@ -1,6 +1,9 @@
-## Deployed Link
+# Knowledge Graph
 
-The application is currently deployed at: https://knowledge-graph.ryanafriess.workers.dev
+An interactive Wikipedia knowledge graph explorer and
+navigation game powered by graph search algorithms.
+
+**[Try Knowledge Graph →](https://knowledge-graph.ryanafriess.workers.dev)**
 
 ## Data Source
 
