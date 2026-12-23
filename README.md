@@ -1,3 +1,7 @@
+## Deployed Link
+
+The application is currently deployed at: https://knowledge-graph.ryanafriess.workers.dev
+
 ## Data Source
 
 This Knowledge Graph application uses the Wikispeedia hyperlink graph from the
